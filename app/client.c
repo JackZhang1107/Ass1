@@ -29,8 +29,8 @@ int main(void) {
     log_reload(lg);
 
     while (1) {
-        if (receiver(ctx, &msg) == 1) {
-            log_append(lg, msg.time, msg.dir, msg.message);
+        if (recv(ctx, &msg) == 1) {
+            log_append(lg, msg.dir, msg.message);
             printf("\n[收到] %s | %s\n", msg.time, msg.message);
         }
 
@@ -61,16 +61,16 @@ int main(void) {
                 }
 
                 memset(&msg, 0, sizeof(msg));
-                msg.dir = DIR_SELF;
+                msg.dir = DIR_SEND;
                 strncpy(msg.message, buf, sizeof(msg.message) - 1);
                 msg.message[sizeof(msg.message) - 1] = '\0';
 
                 transm(ctx, &msg);
-                log_append(lg, msg.time, msg.dir, msg.message);
+                log_append(lg, msg.dir, msg.message);
                 break;
 
             case 2:
-                log_show(lg, 1, lg->count);
+                log_show(lg, 1, 10000);
                 break;
 
             case 3:
