@@ -8,9 +8,10 @@ typedef struct node {
 } node;
 
 struct log {
-    node *head;
-    int   count;
-    char  filename[64];
+    node           *head;
+    int             count;
+    char            filename[64];
+    pthread_mutex_t mutex;
 };
 
 static node *create_node(int dir, const char *message)
@@ -101,7 +102,10 @@ log_t *log_create(const char *filename)
     log_t *lg = (log_t *)calloc(1, sizeof(log_t));
     if (lg == NULL) return NULL;
 
+    pthread_mutex_init(&lg->mutex, NULL);
+
     strncpy(lg->filename, filename, sizeof(lg->filename) - 1);
+    lg->filename[sizeof(lg->filename) - 1] = '\0';
     log_reload(lg);
     return lg;
 }
@@ -146,8 +150,13 @@ void log_append(log_t *lg, int dir, const char *message)
 {
     if (lg == NULL) return;
 
+    pthread_mutex_lock(&lg->mutex);
+
     node *n = create_node(dir, message);
-    if (n == NULL) return;
+    if (n == NULL) {
+        pthread_mutex_unlock(&lg->mutex);
+        return;
+    }
 
     FILE *fp = fopen(lg->filename, "a");
     if (fp != NULL) {
@@ -157,20 +166,31 @@ void log_append(log_t *lg, int dir, const char *message)
 
     add_node(&lg->head, n);
     lg->count++;
+
+    pthread_mutex_unlock(&lg->mutex);
 }
 
-void log_show(const log_t *lg, int from, int to)
+void log_show(log_t *lg, int from, int to)
 {
     if (lg == NULL) return;
-    list_print((node **)&lg->head, from, to);
+
+    pthread_mutex_lock(&lg->mutex);
+    list_print(&lg->head, from, to);
+    pthread_mutex_unlock(&lg->mutex);
 }
 
 int log_delete_range(log_t *lg, int from, int to)
 {
     if (lg == NULL) return 0;
+
+    pthread_mutex_lock(&lg->mutex);
+
     if (from < 1) from = 1;
     if (to > lg->count) to = lg->count;
-    if (from > to) return 0;
+    if (from > to) {
+        pthread_mutex_unlock(&lg->mutex);
+        return 0;
+    }
 
     int removed = to - from + 1;
     delete_node(&lg->head, from, to);
@@ -186,12 +206,15 @@ int log_delete_range(log_t *lg, int from, int to)
         fclose(fp);
     }
 
+    pthread_mutex_unlock(&lg->mutex);
     return removed;
 }
 
 void log_destroy(log_t *lg)
 {
     if (lg == NULL) return;
+
     delall(&lg->head);
+    pthread_mutex_destroy(&lg->mutex);
     free(lg);
 }
