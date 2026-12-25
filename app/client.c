@@ -54,6 +54,8 @@ int main(void)
     ipc_ctx_t *ctx;
     log_t     *lg;
     char       line[BUF_SIZE];
+    char       cmd[8];
+    int        from, to;
 
     ctx = client_init();
     if (ctx == NULL) {
@@ -73,7 +75,7 @@ int main(void)
     pthread_create(&recv_tid, NULL, recv_loop, &ta);
     pthread_detach(recv_tid);
 
-    printf("Client ready. 输入 s 消息发送，输入 q 退出。\n");
+    printf("Client ready. 输入 s 消息发送，p 查看日志，d 删除日志，q 退出。\n");
 
     while (1) {
         printf("> ");
@@ -87,12 +89,35 @@ int main(void)
             break;
         }
 
+        if (strcmp(line, "p") == 0) {
+            log_show(lg, 1, 10000);
+            continue;
+        }
+
+        if (sscanf(line, "%7s %d %d", cmd, &from, &to) == 3) {
+            if (strcmp(cmd, "p") == 0) {
+                log_show(lg, from, to);
+            } else if (strcmp(cmd, "d") == 0) {
+                log_delete_range(lg, from, to);
+            } else {
+                printf("无效命令。\n");
+            }
+            continue;
+        }
+
+        if (sscanf(line, "%7s", cmd) == 1) {
+            if (strcmp(cmd, "d") == 0) {
+                printf("请输入删除区间：d n m。\n");
+                continue;
+            }
+        }
+
         if (strncmp(line, "s ", 2) == 0) {
             send_message(ctx, lg, line + 2);
         } else if (strcmp(line, "s") == 0) {
             printf("请输入要发送的消息。\n");
         } else {
-            printf("无效命令。输入 s 消息 发送，q 退出。\n");
+            printf("无效命令。\n");
         }
     }
 
