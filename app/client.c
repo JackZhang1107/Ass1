@@ -71,6 +71,7 @@ int main(void)
     thread_arg ta = {ctx, lg};
     pthread_t  recv_tid;
     pthread_create(&recv_tid, NULL, recv_loop, &ta);
+    pthread_detach(recv_tid);
 
     printf("Client ready. 输入 s 消息发送，输入 q 退出。\n");
 
@@ -95,7 +96,6 @@ int main(void)
         }
     }
 
-    pthread_join(recv_tid, NULL);
     log_destroy(lg);
     re_clean(ctx);
     return 0;
