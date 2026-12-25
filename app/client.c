@@ -1,26 +1,66 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <pthread.h>
 
 #include "ipc.h"
 #include "log.h"
 
 #define BUF_SIZE 128
 
-int main(void) {
+typedef struct {
     ipc_ctx_t *ctx;
-    log_t *lg;
+    log_t     *lg;
+} thread_arg;
+
+static void *recv_loop(void *arg)
+{
+    thread_arg *ta = (thread_arg *)arg;
     msg_t msg;
-    char buf[BUF_SIZE];
-    int choice;
-    int from, to;
+
+    while (1) {
+        if (recv(ta->ctx, &msg) == 1) {
+            log_append(ta->lg, msg.dir, msg.message);
+            printf("\n[RX] %s | %s\n", msg.time, msg.message);
+            printf("> ");
+            fflush(stdout);
+        }
+    }
+
+    return NULL;
+}
+
+static int send_message(ipc_ctx_t *ctx, log_t *lg, const char *text)
+{
+    msg_t msg;
+
+    if (text == NULL || strlen(text) == 0) {
+        return 0;
+    }
+
+    memset(&msg, 0, sizeof(msg));
+    msg.dir = DIR_SEND;
+    strncpy(msg.message, text, sizeof(msg.message) - 1);
+    msg.message[sizeof(msg.message) - 1] = '\0';
+
+    transm(ctx, &msg);
+    log_append(lg, msg.dir, msg.message);
+    printf("[TX] %s\n", msg.message);
+    return 1;
+}
+
+int main(void)
+{
+    ipc_ctx_t *ctx;
+    log_t     *lg;
+    char       line[BUF_SIZE];
 
     ctx = client_init();
     if (ctx == NULL) {
         return 1;
     }
 
-    lg = log_create("assignment1.log");
+    lg = log_create("client_log.txt");
     if (lg == NULL) {
         re_clean(ctx);
         return 1;
@@ -28,79 +68,34 @@ int main(void) {
 
     log_reload(lg);
 
+    thread_arg ta = {ctx, lg};
+    pthread_t  recv_tid;
+    pthread_create(&recv_tid, NULL, recv_loop, &ta);
+
+    printf("Client ready. 输入 s 消息发送，输入 q 退出。\n");
+
     while (1) {
-        if (recv(ctx, &msg) == 1) {
-            log_append(lg, msg.dir, msg.message);
-            printf("\n[收到] %s | %s\n", msg.time, msg.message);
+        printf("> ");
+        if (fgets(line, sizeof(line), stdin) == NULL) {
+            break;
         }
 
-        printf("\n========= Client =========\n");
-        printf("1. 发送消息\n");
-        printf("2. 查看全部日志\n");
-        printf("3. 查看区间日志\n");
-        printf("4. 删除区间日志\n");
-        printf("5. 退出\n");
-        printf("请选择: ");
+        line[strcspn(line, "\n")] = '\0';
 
-        if (scanf("%d", &choice) != 1) {
-            getchar();
-            printf("输入无效。\n");
-            continue;
+        if (strcmp(line, "q") == 0) {
+            break;
         }
-        getchar();
 
-        switch (choice) {
-            case 1:
-                printf("输入消息: ");
-                fgets(buf, sizeof(buf), stdin);
-                buf[strcspn(buf, "\n")] = '\0';
-
-                if (strlen(buf) == 0) {
-                    printf("消息为空，未发送。\n");
-                    break;
-                }
-
-                memset(&msg, 0, sizeof(msg));
-                msg.dir = DIR_SEND;
-                strncpy(msg.message, buf, sizeof(msg.message) - 1);
-                msg.message[sizeof(msg.message) - 1] = '\0';
-
-                transm(ctx, &msg);
-                log_append(lg, msg.dir, msg.message);
-                break;
-
-            case 2:
-                log_show(lg, 1, 10000);
-                break;
-
-            case 3:
-                printf("起始序号: ");
-                scanf("%d", &from);
-                printf("结束序号: ");
-                scanf("%d", &to);
-                getchar();
-                log_show(lg, from, to);
-                break;
-
-            case 4:
-                printf("起始序号: ");
-                scanf("%d", &from);
-                printf("结束序号: ");
-                scanf("%d", &to);
-                getchar();
-                log_delete_range(lg, from, to);
-                break;
-
-            case 5:
-                goto exit;
-
-            default:
-                printf("选项无效。\n");
-                break;
+        if (strncmp(line, "s ", 2) == 0) {
+            send_message(ctx, lg, line + 2);
+        } else if (strcmp(line, "s") == 0) {
+            printf("请输入要发送的消息。\n");
+        } else {
+            printf("无效命令。输入 s 消息 发送，q 退出。\n");
         }
     }
 
-exit:
+    pthread_join(recv_tid, NULL);
     log_destroy(lg);
     re_clean(ctx);
     return 0;
