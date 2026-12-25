@@ -11,8 +11,8 @@ void unlock(ipc_ctx_t *ctx);
 ipc_ctx_t *server_init(void);
 ipc_ctx_t *client_init(void);
 
-void transm(ipc_ctx_t *ctx, int dir, const char *message);
-int  receiver(ipc_ctx_t *ctx, msg_t *out);
+void transm(ipc_ctx_t *ctx, msg_t *msg);
+int  recv(ipc_ctx_t *ctx, msg_t *out);
 
 void tr_clean(ipc_ctx_t *ctx);
 void re_clean(ipc_ctx_t *ctx);
