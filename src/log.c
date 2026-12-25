@@ -125,13 +125,14 @@ void log_reload(log_t *lg)
         if (p1 == NULL) { free(n); continue; }
         *p1 = '\0';
         strncpy(n->time, line, TIME_SIZE - 1);
+        n->time[TIME_SIZE - 1] = '\0';
 
         char *p2 = strchr(p1 + 1, '|');
         if (p2 == NULL) { free(n); continue; }
         n->dir = atoi(p1 + 1);
         *p2 = '\0';
         strncpy(n->message, p2 + 1, MSG_SIZE - 1);
-        n->message[strcspn(n->message, "\n")] = '\0';
+        n->message[MSG_SIZE - 1] = '\0';
         n->next = NULL;
 
         add_node(&lg->head, n);
@@ -167,7 +168,6 @@ void log_show(const log_t *lg, int from, int to)
 int log_delete_range(log_t *lg, int from, int to)
 {
     if (lg == NULL) return 0;
-
     if (from < 1) from = 1;
     if (to > lg->count) to = lg->count;
     if (from > to) return 0;
